@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.preferredTheme in ['OBSIDIAN', 'LIGHT'] &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('phpRemoteUrl' in data) || (data.phpRemoteUrl is string && data.phpRemoteUrl.size() <= 300)) &&
+             (!('cloudBuildUrl' in data) || (data.cloudBuildUrl is string && data.cloudBuildUrl.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudProject(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidId(data.projectId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.frameworkType in ['STATIC_WEB', 'PHP_APP', 'HYBRID', 'TS_SPA'] &&
+             data.entryFile is string && data.entryFile.size() >= 1 && data.entryFile.size() <= 120 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+             data.fileCount is int && data.fileCount >= 0 && data.fileCount <= 5000 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 &&
+             data.favorite is bool &&
+             (!('manifestJson' in data) || (data.manifestJson is string && data.manifestJson.size() <= 200000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudBuild(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidId(data.projectId) &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 40 &&
+             data.packageId is string && data.packageId.size() >= 3 && data.packageId.size() <= 120 &&
+             data.buildMode in ['WEBVIEW', 'HYBRID', 'NATIVE_COMPOSE', 'CUSTOM'] &&
+             data.artifactType in ['DEBUG_APK', 'RELEASE_APK', 'AAB', 'GRADLE_SOURCE'] &&
+             data.versionCode is int && data.versionCode >= 1 &&
+             data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 30 &&
+             data.status in ['READY', 'QUEUED', 'SUCCEEDED', 'FAILED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'preferredTheme', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'preferredTheme', 'phpRemoteUrl', 'cloudBuildUrl', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredTheme', 'phpRemoteUrl', 'cloudBuildUrl', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().projectId == projectId &&
+                         incoming().keys().hasAll(['userId', 'projectId', 'name', 'frameworkType', 'entryFile', 'fileCount', 'sizeBytes', 'favorite', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'projectId', 'name', 'frameworkType', 'entryFile', 'description', 'fileCount', 'sizeBytes', 'favorite', 'manifestJson', 'createdAt', 'updatedAt']) &&
+                         isValidCloudProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidCloudProject(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().projectId == existing().projectId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'frameworkType', 'entryFile', 'description', 'fileCount', 'sizeBytes', 'favorite', 'manifestJson', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      match /builds/{buildId} {
+        allow get: if isOwner(userId) && isValidId(buildId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(buildId) &&
+                         incoming().keys().hasAll(['userId', 'projectId', 'appName', 'packageId', 'buildMode', 'artifactType', 'versionCode', 'versionName', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'projectId', 'appName', 'packageId', 'buildMode', 'artifactType', 'versionCode', 'versionName', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidCloudBuild(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(buildId) &&
+                         isValidCloudBuild(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().projectId == existing().projectId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status in ['READY', 'QUEUED'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(buildId);
+      }
+    }
+  }
+}

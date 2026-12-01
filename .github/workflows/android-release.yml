@@ -1,0 +1,68 @@
+name: Android Release APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-release-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.3.1
+
+      - name: Run Unit & Robolectric Verification Tests
+        run: gradle :app:testDebugUnitTest
+
+      - name: Build & Sign Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/release-upload-key.jks"
+            export KEYSTORE_PATH="${{ runner.temp }}/release-upload-key.jks"
+            export STORE_PASSWORD="$SECRET_STORE_PASSWORD"
+            export KEY_PASSWORD="$SECRET_KEY_PASSWORD"
+            echo "Signing with repository upload keystore secret."
+          else
+            CI_PASS="nexa-ci-$(date +%s)"
+            keytool -genkeypair -noprompt \
+              -keystore "${{ runner.temp }}/ci-adhoc-release.jks" \
+              -alias upload \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass "$CI_PASS" -keypass "$CI_PASS" \
+              -dname "CN=Nexa Studio CI Build, O=Nexa Code Studio, C=US"
+            export KEYSTORE_PATH="${{ runner.temp }}/ci-adhoc-release.jks"
+            export STORE_PASSWORD="$CI_PASS"
+            export KEY_PASSWORD="$CI_PASS"
+            echo "Signing with ephemeral CI release key (sideload-ready, no Google Play account required)."
+          fi
+
+          gradle :app:assembleRelease
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          rm -f "${{ runner.temp }}/release-upload-key.jks" "${{ runner.temp }}/ci-adhoc-release.jks"
+
+      - name: Upload Downloadable Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexa-code-studio-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

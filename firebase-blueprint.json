@@ -1,0 +1,73 @@
+{
+  "entities": {
+    "UserWorkspaceProfile": {
+      "title": "UserWorkspaceProfile",
+      "description": "Authenticated user IDE sync preferences and configured remote endpoints (no secrets stored).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address (PII, owner-only read)." },
+        "preferredTheme": { "type": "string", "enum": ["OBSIDIAN", "LIGHT"] },
+        "phpRemoteUrl": { "type": "string", "description": "Optional user-configured isolated PHP runner URL." },
+        "cloudBuildUrl": { "type": "string", "description": "Optional user-configured Gradle cloud build worker URL." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "preferredTheme", "createdAt", "updatedAt"]
+    },
+    "CloudProjectSnapshot": {
+      "title": "CloudProjectSnapshot",
+      "description": "Synced web project metadata and lightweight text snapshot bundle owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "projectId": { "type": "string", "description": "Stable project identifier." },
+        "name": { "type": "string", "description": "Project display name." },
+        "frameworkType": { "type": "string", "enum": ["STATIC_WEB", "PHP_APP", "HYBRID", "TS_SPA"] },
+        "entryFile": { "type": "string", "description": "Primary entry point file path." },
+        "description": { "type": "string", "description": "Optional project description." },
+        "fileCount": { "type": "integer", "description": "Number of files in project." },
+        "sizeBytes": { "type": "integer", "description": "Total project byte size." },
+        "favorite": { "type": "boolean", "description": "Whether the project is starred." },
+        "manifestJson": { "type": "string", "description": "Serialized project file snapshot manifest." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "projectId", "name", "frameworkType", "entryFile", "fileCount", "sizeBytes", "favorite", "createdAt", "updatedAt"]
+    },
+    "CloudBuildSnapshot": {
+      "title": "CloudBuildSnapshot",
+      "description": "Synced Module 23 Android APK/AAB build history record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "projectId": { "type": "string", "description": "Associated project ID." },
+        "appName": { "type": "string", "description": "Android app name." },
+        "packageId": { "type": "string", "description": "Android applicationId." },
+        "buildMode": { "type": "string", "enum": ["WEBVIEW", "HYBRID", "NATIVE_COMPOSE", "CUSTOM"] },
+        "artifactType": { "type": "string", "enum": ["DEBUG_APK", "RELEASE_APK", "AAB", "GRADLE_SOURCE"] },
+        "versionCode": { "type": "integer", "description": "Android versionCode." },
+        "versionName": { "type": "string", "description": "Android versionName." },
+        "status": { "type": "string", "enum": ["READY", "QUEUED", "SUCCEEDED", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "projectId", "appName", "packageId", "buildMode", "artifactType", "versionCode", "versionName", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspaceProfile" },
+      "description": "Owner-only user workspace preferences and PII."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CloudProjectSnapshot" },
+      "description": "User-owned cloud project snapshots."
+    },
+    "/users/{userId}/builds/{buildId}": {
+      "schema": { "$ref": "#/entities/CloudBuildSnapshot" },
+      "description": "User-owned Android APK/AAB build records."
+    }
+  }
+}

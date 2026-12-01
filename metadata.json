@@ -1,0 +1,6 @@
+{
+  "name": "Nexa Studio",
+  "description": "Mobile-first web development IDE and AI-powered Android APK/AAB builder supporting HTML, CSS, JavaScript, PHP, SQLite/SQL, Git, and live WebView preview.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

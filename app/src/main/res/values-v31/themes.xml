@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/nexa_obsidian_bg</item>
+        <item name="android:colorBackground">@color/nexa_obsidian_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/nexa_obsidian_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/nexa_graphite_surface</item>
+    </style>
+</resources>

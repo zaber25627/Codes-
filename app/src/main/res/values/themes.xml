@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/nexa_obsidian_bg</item>
+        <item name="android:colorBackground">@color/nexa_obsidian_bg</item>
+        <item name="android:statusBarColor">@color/nexa_obsidian_bg</item>
+        <item name="android:navigationBarColor">@color/nexa_obsidian_bg</item>
+    </style>
+</resources>
